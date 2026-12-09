@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// Data siswa (diisi operator sekolah).
+model Student {
+  id            Int           @id @default(autoincrement())
+  nisn          String        @unique @db.VarChar(20)
+  name          String        @db.VarChar(120)
+  className     String        @db.VarChar(20)
+  gender        String        @db.VarChar(1) // L / P
+  parentName    String        @db.VarChar(120)
+  address       String        @db.VarChar(255)
+  phone         String?       @db.VarChar(30)
+  parentIncome  Int           // penghasilan orang tua per bulan (Rp)
+  dependents    Int           // jumlah tanggungan keluarga
+  specialStatus String?       @db.VarChar(30) // YATIM, PIATU, YATIM_PIATU, DISABILITAS, ORANG_TUA_SAKIT
+  createdAt     DateTime      @default(now())
+  applications  Application[]
+}
+
+// Satu pengajuan bantuan. Menyimpan hasil penilaian awal dan survei.
+model Application {
+  id        Int        @id @default(autoincrement())
+  studentId Int
+  student   Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status    String     @default("DIAJUKAN") @db.VarChar(20) // DIAJUKAN, SURVEI, DISETUJUI, DITOLAK
+  submittedAt DateTime @default(now())
+  documents Document[]
+
+  // Penilaian awal (asesor)
+  scoreIncome    Int?
+  scoreDependents Int?
+  scoreSpecial   Int?
+  scoreSktm      Int?
+  preScore       Int?
+  assessorNote   String?   @db.Text
+  assessedAt     DateTime?
+
+  // Survei rumah (surveyor)
+  surveyorName     String?   @db.VarChar(120)
+  housingCondition String?   @db.VarChar(20)
+  vehicleOwnership String?   @db.VarChar(20)
+  surveyorRating   Int?
+  surveyorDecision String?   @db.VarChar(20) // LAYAK / TIDAK_LAYAK
+  surveyScore      Int?
+  surveyNote       String?   @db.Text
+  surveyedAt       DateTime?
+
+  // Keputusan akhir
+  finalScore Int?
+  decidedAt  DateTime?
+}
+
+// Dokumen pendukung. File asli disimpan di folder storage/ (storedPath).
+// Data dummy dari seed tidak punya file (storedPath = null).
+model Document {
+  id            Int         @id @default(autoincrement())
+  applicationId Int
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  type          String      @db.VarChar(20) // SKTM, KK, RAPOR
+  fileName      String      @db.VarChar(255) // nama file asli dari siswa
+  storedPath    String?     @db.VarChar(255) // nama file di folder storage/
+  mimeType      String?     @db.VarChar(100)
+  sizeBytes     Int?
+  verified      Boolean     @default(false)
+  uploadedAt    DateTime    @default(now())
+
+  @@unique([applicationId, type])
+}
